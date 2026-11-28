@@ -31,6 +31,7 @@ pub enum ErrorBarStyle {
 ///
 /// Caps and crossbar widths are specified in **screen pixels** so they never distort under
 /// anisotropic plot zoom.
+#[derive(Clone)]
 pub struct ErrorBars {
     base: PlotItemBase,
     id: ItemId,

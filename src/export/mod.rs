@@ -367,6 +367,7 @@ pub struct FigureExporter {
     y_scale: AxisScale,
     explicit_bounds: Option<PlotBounds>,
     show_legend: bool,
+    show_axes: bool,
     #[cfg(feature = "colormaps")]
     colorbar: Option<Colorbar>,
     items: Vec<Box<dyn SvgExportable>>,
@@ -393,6 +394,7 @@ impl FigureExporter {
             y_scale: AxisScale::Linear,
             explicit_bounds: None,
             show_legend: true,
+            show_axes: true,
             #[cfg(feature = "colormaps")]
             colorbar: None,
             items: Vec::new(),
@@ -460,6 +462,14 @@ impl FigureExporter {
     #[must_use]
     pub const fn show_legend(mut self, show: bool) -> Self {
         self.show_legend = show;
+        self
+    }
+
+    /// Controls whether ticks, tick labels and gridlines are drawn (`true` by default). Turn them
+    /// off for items whose coordinates carry no meaning, such as word clouds and graph layouts.
+    #[must_use]
+    pub const fn show_axes(mut self, show: bool) -> Self {
+        self.show_axes = show;
         self
     }
 
@@ -547,59 +557,61 @@ impl FigureExporter {
             plot_rect.bottom() - t * plot_rect.height()
         };
 
-        // Gridlines & tick labels
-        for &u in &x_ticks {
-            let sx = map_x(u);
-            if self.theme.show_grid {
+        if self.show_axes {
+            // Gridlines & tick labels
+            for &u in &x_ticks {
+                let sx = map_x(u);
+                if self.theme.show_grid {
+                    canvas.line(
+                        pos2(sx, plot_rect.top()),
+                        pos2(sx, plot_rect.bottom()),
+                        self.theme.grid_color,
+                        0.8,
+                    );
+                }
                 canvas.line(
-                    pos2(sx, plot_rect.top()),
                     pos2(sx, plot_rect.bottom()),
-                    self.theme.grid_color,
-                    0.8,
+                    pos2(sx, plot_rect.bottom() + 4.0),
+                    self.theme.axis_color,
+                    1.0,
+                );
+                canvas.text(
+                    pos2(sx, plot_rect.bottom() + 15.0),
+                    self.x_scale.format_tick(u, x_step),
+                    self.theme.tick_font_size,
+                    self.theme.text_color,
+                    TextAnchor::Middle,
+                    0.0,
+                    false,
                 );
             }
-            canvas.line(
-                pos2(sx, plot_rect.bottom()),
-                pos2(sx, plot_rect.bottom() + 4.0),
-                self.theme.axis_color,
-                1.0,
-            );
-            canvas.text(
-                pos2(sx, plot_rect.bottom() + 15.0),
-                self.x_scale.format_tick(u, x_step),
-                self.theme.tick_font_size,
-                self.theme.text_color,
-                TextAnchor::Middle,
-                0.0,
-                false,
-            );
-        }
 
-        for &v in &y_ticks {
-            let sy = map_y(v);
-            if self.theme.show_grid {
+            for &v in &y_ticks {
+                let sy = map_y(v);
+                if self.theme.show_grid {
+                    canvas.line(
+                        pos2(plot_rect.left(), sy),
+                        pos2(plot_rect.right(), sy),
+                        self.theme.grid_color,
+                        0.8,
+                    );
+                }
                 canvas.line(
+                    pos2(plot_rect.left() - 4.0, sy),
                     pos2(plot_rect.left(), sy),
-                    pos2(plot_rect.right(), sy),
-                    self.theme.grid_color,
-                    0.8,
+                    self.theme.axis_color,
+                    1.0,
+                );
+                canvas.text(
+                    pos2(plot_rect.left() - 7.0, sy + 3.5),
+                    self.y_scale.format_tick(v, y_step),
+                    self.theme.tick_font_size,
+                    self.theme.text_color,
+                    TextAnchor::End,
+                    0.0,
+                    false,
                 );
             }
-            canvas.line(
-                pos2(plot_rect.left() - 4.0, sy),
-                pos2(plot_rect.left(), sy),
-                self.theme.axis_color,
-                1.0,
-            );
-            canvas.text(
-                pos2(plot_rect.left() - 7.0, sy + 3.5),
-                self.y_scale.format_tick(v, y_step),
-                self.theme.tick_font_size,
-                self.theme.text_color,
-                TextAnchor::End,
-                0.0,
-                false,
-            );
         }
 
         // Clipped plot items via 2-frame headless egui session (frame 1 uploads textures, frame 2 captures).

@@ -31,7 +31,7 @@ impl SeriesBuffer {
         Self {
             x,
             y,
-            generation: 1,
+            generation: super::next_generation(),
             sorted_x,
             bounds,
         }
@@ -44,7 +44,7 @@ impl SeriesBuffer {
         self.bounds = compute_finite_bounds(&x[..len], &y[..len]);
         self.x = x;
         self.y = y;
-        self.generation = self.generation.wrapping_add(1);
+        self.generation = super::next_generation();
     }
 
     /// Number of paired `(x, y)` points (`x.len().min(y.len())`).

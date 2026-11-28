@@ -38,6 +38,8 @@ pub mod intervals;
 pub mod line_ext;
 /// Step lines, stacked areas, confidence lines, slope-intercept lines, and rug ticks.
 pub mod lines_ext;
+/// Machine-learning plots: weighted graphs, word clouds, labelled point clouds, PCA and Pareto helpers.
+pub mod ml;
 /// Multivariate plots (`ParallelCoordinates`, `AndrewsPlot`, `Biplot`, `compute_pca_2d`).
 pub mod multivariate;
 /// Non-Cartesian charts (`PolarPlot`, `RadarPlot`, `PieChart`, `TernaryPlot`).
@@ -99,6 +101,10 @@ pub use line_ext::LineExt;
 pub use lines_ext::{
     AbLine, ConfidenceLine, ErrorMethod, Estimator, RugPlot, RugSide, StackBaseline, StackedArea,
     StepLine, StepWhere,
+};
+pub use ml::{
+    GraphPlot, LabeledPoints, MAX_DRAWN_EDGES, WordCloud, WordPlacement, cosine_similarity, layout_words,
+    pareto_front, pca_2d,
 };
 pub use multivariate::{
     AndrewsPlot, Biplot, ParCoordsScale, ParallelCoordinates, Pca2DResult, andrews_curve,
