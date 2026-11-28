@@ -1,0 +1,107 @@
+[package]
+name = "egui_plot_ext"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+description = "Statistical, scientific, engineering, and 3D plotting extensions for egui_plot"
+documentation = "https://docs.rs/egui_plot_ext"
+readme = "README.md"
+keywords = ["egui", "egui_plot", "plotting", "visualization", "scientific"]
+categories = ["visualization", "gui", "science"]
+exclude = [
+    "crates/*",
+    "docs/assets/*",
+    "benchmarks/.venv/*",
+    "benchmarks/out/*",
+    "benchmarks/__pycache__/*",
+    "**/__pycache__/*",
+    "DESIGN_AND_ROADMAP.md",
+    "target/*",
+]
+
+[workspace]
+members = [".", "crates/egui-plot-cli"]
+resolver = "3"
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[features]
+default = ["colormaps", "stats", "signal", "triangulation", "export-svg", "plot3d"]
+colormaps = []
+stats = []
+signal = ["stats"]
+triangulation = []
+export-svg = []
+export-png = ["export-svg", "dep:image", "dep:ab_glyph", "dep:epaint_default_fonts"]
+plot3d = ["colormaps"]
+plot3d-wgpu = ["plot3d", "dep:wgpu", "dep:pollster"]
+serde = ["dep:serde", "egui/serde", "egui_plot/serde"]
+
+[dependencies]
+egui = { version = "0.37", default-features = false }
+egui_plot = "0.38"
+serde = { version = "1", features = ["derive"], optional = true }
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
+ab_glyph = { version = "0.2", optional = true }
+epaint_default_fonts = { version = "0.37", optional = true }
+wgpu = { version = "30", optional = true }
+pollster = { version = "1", optional = true }
+
+[dev-dependencies]
+egui = { version = "0.37", default-features = false, features = ["default_fonts"] }
+eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts"] }
+image = { version = "0.25", default-features = false, features = ["png", "gif"] }
+
+[[example]]
+name = "showcase"
+required-features = ["colormaps", "stats", "signal", "triangulation", "export-svg", "plot3d"]
+
+[[example]]
+name = "render_showcase"
+required-features = ["colormaps", "stats", "signal", "triangulation", "export-png", "plot3d"]
+
+[[example]]
+name = "core_2d"
+required-features = ["colormaps"]
+
+[[example]]
+name = "statistical"
+required-features = ["colormaps", "stats"]
+
+[[example]]
+name = "grids_fields_signal"
+required-features = ["colormaps", "stats", "signal"]
+
+[[example]]
+name = "layouts"
+required-features = ["colormaps", "stats"]
+
+[[example]]
+name = "non_cartesian_and_financial"
+required-features = ["colormaps"]
+
+[[example]]
+name = "multivariate_and_structural"
+required-features = ["colormaps", "triangulation"]
+
+[[example]]
+name = "plot_3d"
+required-features = ["plot3d"]
+
+[[example]]
+name = "export_and_themes"
+required-features = ["colormaps", "stats", "export-png", "plot3d"]
+
+[[example]]
+name = "bench_compare"
+required-features = ["colormaps", "stats", "triangulation", "export-png", "plot3d"]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

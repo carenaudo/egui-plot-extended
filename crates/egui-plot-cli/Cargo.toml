@@ -1,0 +1,38 @@
+[package]
+name = "egui-plot-cli"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+description = "Standalone command-line plotting tool (eplot) built on egui_plot_ext"
+readme = "README.md"
+keywords = ["cli", "plotting", "egui", "scientific", "visualization"]
+categories = ["command-line-utilities", "visualization", "science"]
+
+[[bin]]
+name = "eplot"
+path = "src/main.rs"
+
+[lib]
+name = "egui_plot_cli"
+path = "src/lib.rs"
+
+[features]
+default = ["gui"]
+gui = ["dep:eframe"]
+wgpu = ["egui_plot_ext/plot3d-wgpu"]
+
+[dependencies]
+egui = { version = "0.37", default-features = false, features = ["default_fonts"] }
+egui_plot_ext = { path = "../..", features = ["colormaps", "stats", "signal", "triangulation", "export-png", "plot3d", "serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1"
+eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts"], optional = true }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

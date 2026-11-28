@@ -1,0 +1,8 @@
+/target
+/Cargo.lock
+/.venv
+/benchmarks/.venv
+/benchmarks/out
+__pycache__/
+*.pyc
+/DESIGN_AND_ROADMAP.md
