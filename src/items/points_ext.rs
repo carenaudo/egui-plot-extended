@@ -80,6 +80,7 @@ struct CachedPointShapes {
 /// - Per-point color (`colors` or scalar `color_values` + [`Colormap`]/[`ColorNorm`]) and per-point `radii`,
 /// - Viewport frustum culling and batched [`Mesh`] emission for filled markers,
 /// - Optional screen-cell LOD decimation for uniform-style dense clouds.
+#[derive(Clone)]
 pub struct PointsExt {
     base: PlotItemBase,
     id: ItemId,
@@ -418,7 +419,9 @@ impl PlotItem for PointsExt {
 
         let decimated_pts;
         let coords: &[[f64; 2]] = if use_decimate {
-            let cell_px = (self.radius * scale * 0.8).max(1.0);
+            // One kept point per marker-diameter cell: denser cells only stack fully overlapping
+            // markers, which costs tessellation time without changing the picture.
+            let cell_px = (self.radius * scale * 2.0).max(1.0);
             let cell_w = (frame.width() / cell_px).max(1.0) as u32;
             let cell_h = (frame.height() / cell_px).max(1.0) as u32;
             decimated_pts = decimate_scatter(

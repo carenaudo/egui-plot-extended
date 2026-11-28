@@ -28,7 +28,7 @@ impl GridBuffer {
                 values: Arc::from([]),
                 rows: 0,
                 cols: 0,
-                generation: 1,
+                generation: super::next_generation(),
                 min_max: None,
             };
         }
@@ -38,7 +38,7 @@ impl GridBuffer {
             values,
             rows,
             cols,
-            generation: 1,
+            generation: super::next_generation(),
             min_max,
         }
     }
@@ -56,7 +56,7 @@ impl GridBuffer {
             self.min_max = finite_min_max(&values);
             self.values = values;
         }
-        self.generation = self.generation.wrapping_add(1);
+        self.generation = super::next_generation();
     }
 
     /// Number of rows in the matrix.

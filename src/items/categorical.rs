@@ -1,6 +1,6 @@
 use core::hash::Hash;
 use std::ops::RangeInclusive;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use egui::{Color32, Id, Mesh, Pos2, Rect, Shape, Stroke, Ui, pos2};
 use egui_plot::{
@@ -16,6 +16,7 @@ use crate::stats::{
     compute_box_summary, compute_boxen, compute_category_stat, compute_kde_1d,
 };
 
+#[derive(Clone)]
 struct BoxItemEntry {
     pos: f64,
     summary: BoxSummary,
@@ -26,6 +27,7 @@ struct BoxItemEntry {
 ///
 /// Computes quartiles, Tukey fences, median notches, arithmetic mean, and outlier fliers
 /// directly from raw observations, with multi-hue dodging and vertical/horizontal orientation.
+#[derive(Clone)]
 pub struct BoxPlotExt {
     base: PlotItemBase,
     id: ItemId,
@@ -748,6 +750,7 @@ pub enum ViolinInner {
     None,
 }
 
+#[derive(Clone)]
 struct ViolinEntry {
     pos: f64,
     grid: Vec<f64>,
@@ -761,6 +764,7 @@ struct ViolinEntry {
 ///
 /// Renders each violin lobe as a quad-strip [`Mesh`] directly along the FFT-KDE grid so
 /// bimodal and hourglass silhouettes never suffer concave polygon artifacts.
+#[derive(Clone)]
 pub struct ViolinPlot {
     base: PlotItemBase,
     id: ItemId,
@@ -772,7 +776,12 @@ pub struct ViolinPlot {
     bw_adjust: f64,
     fill_alpha: f32,
     orientation: Orientation,
-    computed: Vec<ViolinEntry>,
+    /// Lazily computed KDE lobes, shared by clones so a retained item computes once.
+    computed: Arc<OnceLock<ViolinComputed>>,
+}
+
+struct ViolinComputed {
+    entries: Vec<ViolinEntry>,
     bounds: PlotBounds,
 }
 
@@ -793,8 +802,7 @@ impl ViolinPlot {
             bw_adjust: 1.0,
             fill_alpha: 0.45,
             orientation: Orientation::Vertical,
-            computed: Vec::new(),
-            bounds: PlotBounds::NOTHING,
+            computed: Arc::new(OnceLock::new()),
         }
     }
 
@@ -860,8 +868,17 @@ impl ViolinPlot {
         self
     }
 
+    /// Invalidates the computed lobes; they are recomputed on first use, so adding N groups costs O(N).
     fn rebuild(&mut self) {
-        self.computed.clear();
+        self.computed = Arc::new(OnceLock::new());
+    }
+
+    fn state(&self) -> &ViolinComputed {
+        self.computed.get_or_init(|| self.compute())
+    }
+
+    fn compute(&self) -> ViolinComputed {
+        let mut entries = Vec::new();
         let mut temp = Vec::new();
         let mut global_max_peak = 0.0_f64;
         let mut global_max_n = 1.0_f64;
@@ -933,7 +950,7 @@ impl ViolinPlot {
                     }
                 }
             }
-            self.computed.push(ViolinEntry {
+            entries.push(ViolinEntry {
                 pos,
                 grid: kde.x,
                 density,
@@ -942,7 +959,7 @@ impl ViolinPlot {
                 color,
             });
         }
-        self.bounds = b;
+        ViolinComputed { entries, bounds: b }
     }
 
     fn to_pt(&self, arg: f64, val: f64) -> PlotPoint {
@@ -957,7 +974,7 @@ impl PlotItem for ViolinPlot {
     fn shapes(&self, _ui: &Ui, transform: &PlotTransform, shapes: &mut Vec<Shape>) {
         let lw = if self.highlight { 2.0 } else { 1.4 };
 
-        for e in &self.computed {
+        for e in &self.state().entries {
             let n = e.grid.len();
             if n < 2 {
                 continue;
@@ -1028,7 +1045,7 @@ impl PlotItem for ViolinPlot {
 
     fn initialize(&mut self, _x_range: RangeInclusive<f64>) {}
     fn color(&self) -> Color32 {
-        self.computed.first().map_or(PALETTE_MATLAB[0], |v| v.color)
+        self.state().entries.first().map_or(PALETTE_MATLAB[0], |v| v.color)
     }
     fn highlight(&mut self) {
         self.highlight = true;
@@ -1046,7 +1063,7 @@ impl PlotItem for ViolinPlot {
         PlotGeometry::None
     }
     fn bounds(&self) -> PlotBounds {
-        self.bounds
+        self.state().bounds
     }
     fn base(&self) -> &PlotItemBase {
         &self.base

@@ -18,7 +18,7 @@ use crate::data::SeriesBuffer;
 use crate::items::{AnnotMode, HeatmapExt};
 use crate::items::{AbLine, FilledAreaExt, LineExt, PointsExt, StepLine, StepWhere};
 #[cfg(feature = "colormaps")]
-use crate::stats::{BinStat, HexbinResult, compute_hexbin, compute_hist2d, compute_kde_2d, hdr_thresholds};
+use crate::stats::{BinStat, HistogramResult, HexbinResult, compute_hexbin, compute_hist2d, compute_kde_2d, hdr_thresholds};
 use crate::stats::{
     BandwidthRule, BinRule, EcdfStat, HistNorm, KdeKernel, QqDistribution, QqLineFit,
     compute_ecdf, compute_histogram, compute_kaplan_meier, compute_kde_1d, compute_qq,
@@ -52,6 +52,7 @@ pub enum HistMultiple {
     Fill,
 }
 
+#[derive(Clone)]
 struct HistSeriesInput {
     name: String,
     values: Arc<[f64]>,
@@ -60,6 +61,7 @@ struct HistSeriesInput {
 }
 
 /// Statistical 1D histogram (`plt.hist`, `sns.histplot`, `Makie.hist`, `geom_histogram`).
+#[derive(Clone)]
 pub struct Histogram {
     series: Vec<HistSeriesInput>,
     bin_rule: BinRule,
@@ -71,6 +73,7 @@ pub struct Histogram {
     orientation: Orientation,
     fill_alpha: f32,
     max_bins: usize,
+    prepared: Option<Arc<Vec<HistogramResult>>>,
 }
 
 impl Histogram {
@@ -93,6 +96,7 @@ impl Histogram {
             orientation: Orientation::Vertical,
             fill_alpha: 0.65,
             max_bins: 10_000,
+            prepared: None,
         }
     }
 
@@ -173,10 +177,16 @@ impl Histogram {
         self
     }
 
-    /// Computes and adds the histogram series to `plot_ui`.
-    pub fn add_to(self, plot_ui: &mut PlotUi<'_>) {
+    /// Computes the bins now and keeps them, so clones of a retained item draw without re-binning.
+    #[must_use]
+    pub fn prepare(mut self) -> Self {
+        self.prepared = Some(Arc::new(self.compute_results()));
+        self
+    }
+
+    fn compute_results(&self) -> Vec<HistogramResult> {
         if self.series.is_empty() {
-            return;
+            return Vec::new();
         }
         // Compute shared edges across all combined observations when multiple series exist.
         let shared_edges = if self.series.len() > 1 && !matches!(self.bin_rule, BinRule::ExplicitEdges(_)) {
@@ -204,7 +214,7 @@ impl Histogram {
             self.bin_rule.clone()
         };
 
-        let results: Vec<_> = self
+        self
             .series
             .iter()
             .map(|s| {
@@ -218,8 +228,18 @@ impl Histogram {
                     self.max_bins,
                 )
             })
-            .collect();
+            .collect()
+    }
 
+    /// Computes (unless [`Self::prepare`]d) and adds the histogram series to `plot_ui`.
+    pub fn add_to(self, plot_ui: &mut PlotUi<'_>) {
+        if self.series.is_empty() {
+            return;
+        }
+        let results = match &self.prepared {
+            Some(results) => Arc::clone(results),
+            None => Arc::new(self.compute_results()),
+        };
         let nb = results.first().map_or(0, |r| r.heights.len());
         if nb == 0 {
             return;

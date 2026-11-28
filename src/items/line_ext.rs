@@ -29,6 +29,22 @@ pub struct LineExt {
     cache: Mutex<PlotCache<Arc<Vec<[f64; 2]>>>>,
 }
 
+impl Clone for LineExt {
+    /// Clones share the series data; each clone starts with an empty local LOD cache.
+    fn clone(&self) -> Self {
+        Self {
+            base: self.base.clone(),
+            id: self.id,
+            highlight: self.highlight,
+            series: self.series.clone(),
+            stroke: self.stroke,
+            style: self.style,
+            decimate: self.decimate,
+            cache: Mutex::new(PlotCache::new()),
+        }
+    }
+}
+
 impl LineExt {
     /// Creates a new [`LineExt`] from a retained [`SeriesBuffer`].
     #[must_use]

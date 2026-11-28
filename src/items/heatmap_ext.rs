@@ -64,6 +64,7 @@ struct CachedHeatmapTex {
 /// - Viewport-culled LOD cell annotations ([`AnnotMode::Auto`] by default),
 /// - $O(1)$ grid-arithmetic [`PlotItem::find_closest`] and safe tile hover inspection,
 /// - `NaN`/non-finite transparency and companion [`Colorbar`] generation.
+#[derive(Clone)]
 pub struct HeatmapExt {
     base: PlotItemBase,
     id: ItemId,

@@ -292,6 +292,7 @@ pub fn extract_contour_bands(
 }
 
 /// Contour isoline [`PlotItem`] with optional rotated & line-masked `clabel`s.
+#[derive(Clone)]
 pub struct Contour {
     base: PlotItemBase,
     id: ItemId,
@@ -353,6 +354,14 @@ impl Contour {
         let xs: Vec<f64> = (0..grid.cols()).map(|i| i as f64).collect();
         let ys: Vec<f64> = (0..grid.rows()).map(|i| i as f64).collect();
         Self::new(name, &xs, &ys, grid, levels)
+    }
+
+    /// Sets an explicit [`ItemId`] for this item within the plot.
+    #[inline]
+    #[must_use]
+    pub fn id(mut self, id: impl Hash) -> Self {
+        self.id = ItemId::new(id);
+        self
     }
 
     /// Returns the extracted contour polylines.
@@ -646,6 +655,7 @@ struct CachedContourFTex {
 /// Filled contour bands (`plt.contourf`) with saddle-consistent mesh polygonization
 /// and automatic GPU texture fast path for large (`> 65k` cell, e.g. `512×512`) grids.
 #[cfg(feature = "colormaps")]
+#[derive(Clone)]
 pub struct ContourF {
     base: PlotItemBase,
     id: ItemId,
@@ -963,29 +973,62 @@ impl PlotItem for ContourF {
         }
 
         if let Some(bands) = &self.bands {
-            let mut mesh = Mesh::default();
-            let mut tri_count = 0usize;
-            for band in bands.iter() {
-                let col = self.band_color(band.low, band.high, &norm);
-                if col == Color32::TRANSPARENT {
-                    continue;
+            // The band mesh depends only on the data, the band colours and the screen transform,
+            // so idle frames reuse the last one instead of re-projecting every triangle.
+            let colors: Vec<Color32> = bands
+                .iter()
+                .map(|band| self.band_color(band.low, band.high, &norm))
+                .collect();
+            let key = {
+                use core::hash::Hasher;
+                let mut h = std::collections::hash_map::DefaultHasher::new();
+                self.grid.generation().hash(&mut h);
+                Arc::as_ptr(bands).addr().hash(&mut h);
+                let b = transform.bounds();
+                let f = transform.frame();
+                for v in [b.min()[0], b.min()[1], b.max()[0], b.max()[1]] {
+                    v.to_bits().hash(&mut h);
                 }
-                for tri in &band.triangles {
-                    let base = mesh.vertices.len() as u32;
-                    for pt in tri {
-                        let sp = transform.position_from_point(&PlotPoint::new(pt[0], pt[1]));
-                        mesh.colored_vertex(sp, col);
+                for v in [f.min.x, f.min.y, f.max.x, f.max.y] {
+                    v.to_bits().hash(&mut h);
+                }
+                colors.hash(&mut h);
+                h.finish()
+            };
+            let ctx_id = Id::unique(("egui_plot_ext_contourf_bands", self.id.value()));
+            if let Some((cached_key, cached)) =
+                ui.ctx().data_mut(|d| d.get_temp::<(u64, Arc<Vec<Shape>>)>(ctx_id))
+                && cached_key == key
+            {
+                shapes.extend(cached.iter().cloned());
+            } else {
+                let mut built = Vec::new();
+                let mut mesh = Mesh::default();
+                let mut tri_count = 0usize;
+                for (band, &col) in bands.iter().zip(&colors) {
+                    if col == Color32::TRANSPARENT {
+                        continue;
                     }
-                    mesh.add_triangle(base, base + 1, base + 2);
-                    tri_count += 1;
-                    if tri_count >= 20_000 {
-                        shapes.push(Shape::mesh(core::mem::take(&mut mesh)));
-                        tri_count = 0;
+                    for tri in &band.triangles {
+                        let base = mesh.vertices.len() as u32;
+                        for pt in tri {
+                            let sp = transform.position_from_point(&PlotPoint::new(pt[0], pt[1]));
+                            mesh.colored_vertex(sp, col);
+                        }
+                        mesh.add_triangle(base, base + 1, base + 2);
+                        tri_count += 1;
+                        if tri_count >= 20_000 {
+                            built.push(Shape::mesh(core::mem::take(&mut mesh)));
+                            tri_count = 0;
+                        }
                     }
                 }
-            }
-            if !mesh.vertices.is_empty() {
-                shapes.push(Shape::mesh(mesh));
+                if !mesh.vertices.is_empty() {
+                    built.push(Shape::mesh(mesh));
+                }
+                let built = Arc::new(built);
+                shapes.extend(built.iter().cloned());
+                ui.ctx().data_mut(|d| d.insert_temp(ctx_id, (key, built)));
             }
         } else {
             let texture = self.ensure_large_texture(ui, &norm);

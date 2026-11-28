@@ -53,6 +53,7 @@ pub struct QuiverKey {
 /// Adds magnitude colormapping, `pivot` (`Tail`/`Mid`/`Tip`), `"uv"` vs `"xy"` aspect handling,
 /// adaptive viewport stride decimation above `max_arrows_visible`, batched `Mesh` rendering,
 /// and optional [`QuiverKey`].
+#[derive(Clone)]
 pub struct ArrowsExt {
     base: PlotItemBase,
     id: ItemId,
